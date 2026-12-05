@@ -57,21 +57,26 @@ sellbird/
 ├── claude_runtime.py    # Isolated Claude CLI calls (safe mode, no tools, clean dir)
 ├── codex.py             # Isolated Codex subscription runtime
 ├── state.py             # SQLite schema, migrations, observations, cohorts
-├── signals.py           # the 23-signal catalog Sellbird proposes
+├── signals.py           # the signal catalog Sellbird proposes
 ├── pipeline.py          # DISCOVER → PROFILE chaining
 ├── gate.py              # deterministic pre-send checks
 ├── dashboard.py         # FastAPI JSON API
 ├── dashboard_auth.py    # dashboard token, Host/Origin checks
+├── mcp_server.py        # the MCP server your coding agent launches (sellbird mcp)
+├── export.py            # the prospect list as a sequencer-ready CSV
+├── extensions.py        # entry points for packages that add to Sellbird
 ├── collectors/
 │   ├── discover.py      # provider adapters, junk filtering, entity resolution
-│   └── profile.py       # the free HTTP profiler
+│   ├── profile.py       # the free HTTP profiler
+│   ├── people.py        # who decides at a business, read off its own site
+│   └── ats.py           # open roles from Greenhouse, Lever, Ashby and Workable feeds
 ├── agents/              # scout, writer, sender, handler, analyst
 ├── integrations/        # mail providers, email finder, quota
 └── web/                 # dashboard HTML/CSS/JS — no build step
 
 skills/                  # ← the sales knowledge. Editable Markdown.
 prompts/                 # ← agent system prompts. Also editable Markdown.
-tests/                   # 242 tests
+tests/                   # the pytest suite, on fake mail providers: no real email
 ```
 
 ---
