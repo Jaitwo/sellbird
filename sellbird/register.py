@@ -17,7 +17,7 @@ from sellbird.gate import do_not_contact_match
 
 COLUMNS = [
     "company", "website", "sector", "area", "fit", "why_selected",
-    "status", "why_not_contacted", "contacts", "contact_form", "hiring",
+    "status", "why_not_contacted", "contacts", "contact_form", "phone", "hiring",
     "found_via", "first_found",
 ]
 LIVE = {"new", "queued"}
@@ -148,6 +148,9 @@ async def build_register(query_db, config, company_id: str | None = None) -> lis
             "contacts": _contacts(ps),
             "contact_form": next((o.get("value_text") or "" for o in obs
                                   if o.get("signal_code") == "CONTACT_FORM_URL"), ""),
+            # The business's own number, as discovery found it: the register
+            # says "try phone" when no email can be sent, so it has to give one.
+            "phone": c.get("phone") or "",
             "hiring": "; ".join(dict.fromkeys(
                 (o.get("value_text") or "")[:60] for o in current_roles(obs)
                 if o.get("value_text")))[:300],

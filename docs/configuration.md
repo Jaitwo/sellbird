@@ -57,7 +57,7 @@ sellbird leads [add --email ...]  # leads that came to you; add records one (doc
 sellbird mentions [watch TERM|check]  # brand mentions: what was found; watch a term; search now (docs/mentions.md)
 sellbird social [on|off PLAYBOOK|approve|skip ID]  # social playbooks and post drafts (docs/social.md)
 sellbird precleared-key        # free key for the cold-email check, saved to .env
-sellbird companies             # company register → CSV: every company, fit, and why it wasn't contacted
+sellbird companies             # company register → CSV: every company, fit, phone, and why it wasn't contacted
 sellbird sending pause|resume  # kill switch
 sellbird suppressions [add|remove <value>]  # addresses and domains never emailed
 sellbird inboxes list|connect|test|pause|resume|cap|name|remove|use  # several sending inboxes

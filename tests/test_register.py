@@ -112,6 +112,34 @@ async def test_register_keeps_companies_without_contacts_and_is_spreadsheet_safe
     assert "'=HYPERLINK" in to_csv(rows)
 
 
+@pytest.mark.asyncio
+async def test_register_gives_the_phone_to_try_when_no_email_can_be_sent():
+    config = SimpleNamespace(
+        icp=SimpleNamespace(industries=["forging company"], titles=["Managing Director"], hiring_signals=[]),
+        compliance=SimpleNamespace(do_not_contact=[]))
+    with_phone = {**CO, "phone": "+1 555 0100", "prospects_checked_at": "2026-01-03 10:00"}
+    without = {**CO, "id": "c2", "name": "Beta Forge", "domain": "beta.example", "website": ""}
+
+    async def query_db(sql, params=()):
+        if "FROM companies" in sql:
+            return [with_phone, without]
+        if "FROM prospects" in sql:
+            return [p("risky")]
+        return []
+
+    rows = {r["company"]: r for r in await build_register(query_db, config)}
+    assert "Try phone" in rows["Acme Forge"]["why_not_contacted"]
+    assert rows["Acme Forge"]["phone"] == "+1 555 0100"
+    assert rows["Beta Forge"]["phone"] == ""  # a company found with no number, or before phones were kept
+
+    import csv
+    import io
+    [first, second] = csv.DictReader(io.StringIO(to_csv(list(rows.values()))))
+    # A number that starts with "+" is written as text, not as a spreadsheet formula.
+    assert first["phone"] == "'+1 555 0100" and second["phone"] == ""
+    assert list(first)[list(first).index("contact_form") + 1] == "phone"
+
+
 def test_cli_writes_the_register(tmp_path, monkeypatch, capsys):
     import asyncio
     import sqlite3
@@ -124,8 +152,9 @@ def test_cli_writes_the_register(tmp_path, monkeypatch, capsys):
     db = tmp_path / "sellbird.db"
     asyncio.run(StateManager(db_path=str(db)).init_db())
     with sqlite3.connect(db) as c:
-        c.execute("INSERT INTO companies (id, name, domain, industry, location) "
-                  "VALUES ('c1', 'Acme Forge', 'acme.example', 'forging company', 'Springfield')")
+        c.execute("INSERT INTO companies (id, name, domain, industry, location, phone) "
+                  "VALUES ('c1', 'Acme Forge', 'acme.example', 'forging company', 'Springfield', "
+                  "'555 0100')")
     monkeypatch.setattr(sellbird_state, "DB_PATH", db)
     monkeypatch.setattr(sellbird_config, "load_config", lambda *a, **k: SimpleNamespace(
         icp=SimpleNamespace(industries=["forging company"], titles=[], hiring_signals=[]),
@@ -134,6 +163,7 @@ def test_cli_writes_the_register(tmp_path, monkeypatch, capsys):
     cmd_companies(SimpleNamespace(out=str(out)))
     text = out.read_text(encoding="utf-8-sig")
     assert "Acme Forge" in text and text.startswith("company,website")
+    assert "555 0100" in text  # the number discovery stored reaches the file
     assert "1 companies" in capsys.readouterr().out
 
 

@@ -7,6 +7,16 @@ minor versions can still change behaviour.
 
 ## [Unreleased]
 
+### Added
+
+- **The company register gives the phone number.** For a company it couldn't
+  email, the register says "Try phone", but the number discovery had found
+  wasn't in it. `sellbird companies` and the dashboard's register download now
+  carry a `phone` column, after `contact_form`: the business's own number as
+  DataForSEO, Google Maps or OpenStreetMap listed it, empty when none was
+  found. A number that starts with "+" is written as text, so a spreadsheet
+  doesn't read it as a formula.
+
 ### Fixed
 
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
