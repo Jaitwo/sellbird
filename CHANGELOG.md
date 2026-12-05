@@ -7,6 +7,16 @@ minor versions can still change behaviour.
 
 ## [Unreleased]
 
+### Added
+
+- **Spanish legal threats and complaints go to you without the model.** A
+  reply like "mi abogado se pondrá en contacto", "os voy a denunciar",
+  "presentaré una reclamación ante la AEPD", "esto es acoso" or "os he marcado
+  como spam" now lands on **Needs you** with no draft, as its English and
+  Hebrew equivalents do, typed with or without accents. Words with an ordinary
+  business meaning still go to the model: "hay mucha demanda", "somos un
+  despacho de abogados", "una reclamación al seguro".
+
 ### Fixed
 
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
