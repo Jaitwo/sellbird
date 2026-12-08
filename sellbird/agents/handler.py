@@ -563,6 +563,63 @@ HEBREW_ESCALATION_PATTERNS = (
 # Whole words, with the prefix letters Hebrew joins on ("ועורכת הדין", "לבית").
 HEBREW_ESCALATION_RE = re.compile(
     r"(?<!\w)[ובכלמשה]{0,2}(?:" + "|".join(HEBREW_ESCALATION_PATTERNS) + r")(?!\w)")
+# Spanish ones, matched with accents removed. As with Hebrew, a word with an
+# ordinary business meaning needs the words that make it a threat: "hay mucha
+# demanda" is a busy season, "un despacho de abogados" is who they are and
+# "perdón por la molestia" is "sorry to bother you"; "os voy a denunciar" is
+# only ever a threat.
+_ES_YOU = r"(?:os|les|los|las|le|lo|la|te)"
+_ES_MINE = r"(?:mi|mis|nuestr[oa]s?)"
+_ES_COMPLAINT = r"(?:denuncia|demanda|querella|reclamacion|queja\s+formal)"
+_ES_AUTHORITY = (r"(?:policia|guardia\s+civil|fiscalia|aepd|agencia(?:\s+espanola)?\s+de\s+proteccion"
+                 r"\s+de\s+datos|autoridad(?:es)?\s+de\s+(?:proteccion\s+de\s+datos|consumo)|profeco)")
+# A claim against an insurer, a bank or a supplier is their business, not a threat.
+_ES_NOT_THIRD_PARTY = (r"(?!\s+(?:al?|ante|en|con|contra)\s+(?:(?:el|la|mi|nuestr[oa]|un|una)\s+)?"
+                       r"(?:seguro|aseguradora|mutua|banco|proveedor|hacienda|ayuntamiento))")
+# "Demandar" is also "to ask for": "le voy a demandar más información".
+_ES_NOT_ASKING = r"(?!\s+(?:mas|informacion|explicaciones|respuestas|que)(?!\w))"
+SPANISH_ESCALATION_PATTERNS = (
+    # Their own lawyer, legal counsel or legal department.
+    _ES_MINE + r"\s+(?:abogad[oa]s?|letrad[oa]s?|asesor(?:a|es|ia)?\s+(?:juridic[oa]s?|legal(?:es)?)"
+    r"|(?:departamento|gabinete|equipo)\s+(?:juridico|legal))",
+    # Legal action and court.
+    r"(?:accion|acciones|medidas|via)\s+(?:legal(?:es)?|judicial(?:es)?)",
+    r"(?:nos\s+vemos|nos\s+veremos)\s+en\s+(?:los\s+tribunales|el\s+juzgado|la\s+corte)",
+    r"(?:ire|iremos|voy\s+a\s+ir|vamos\s+a\s+ir|acudire|acudiremos|llevare|llevaremos)\s+"
+    r"(?:\S+\s+){0,2}?a(?:\s+los\s+tribunales|l\s+juzgado|\s+juicio|\s+la\s+corte)",
+    r"burofax",
+    # Suing or reporting the sender ("demanda" alone is also market demand).
+    r"(?:denunciar|demandar)" + _ES_YOU + r"(?!\w)" + _ES_NOT_ASKING,
+    _ES_YOU + r"\s+(?:voy\s+a\s+|vamos\s+a\s+|pienso\s+)?(?:denunciar\w*|demandar\w*)(?!\w)"
+    + _ES_NOT_ASKING,
+    # Said of themselves, now or soon: "ayudamos a presentar demandas" is a law firm's pitch.
+    r"(?:pondre|pondremos|interpondre|interpondremos|presentare|presentaremos"
+    r"|(?:voy|vamos)\s+a\s+(?:poner|interponer|presentar)"
+    r"|(?:he|hemos)\s+(?:puesto|interpuesto|presentado))\s+"
+    r"(?:\S+\s+){0,2}?" + _ES_COMPLAINT + r"(?!\w)" + _ES_NOT_THIRD_PARTY,
+    _ES_COMPLAINT + r"\s+(?:judicial|colectiva|penal|contra\s+(?:ustedes|vosotros|usted|ti"
+    r"|su\s+empresa|vuestra\s+empresa))",
+    r"(?:denuncia\w*|reclamacion|queja)\s+(?:\S+\s+){0,3}?(?:ante|a|en)\s+(?:la\s+|las\s+)?"
+    + _ES_AUTHORITY,
+    r"(?:ire|iremos|voy\s+a\s+ir|acudire|acudiremos|llamare|llamaremos)\s+a\s+la\s+"
+    r"(?:policia|guardia\s+civil)",
+    # The data-protection and spam laws, and their regulator.
+    r"rgpd", r"lopd(?:gdd)?", r"lssi(?:-?ce)?", r"aepd",
+    r"agencia(?:\s+espanola)?\s+de\s+proteccion\s+de\s+datos",
+    r"ley\s+(?:organica\s+)?de\s+proteccion\s+de\s+datos",
+    # Spam complaints and reports.
+    r"(?:denuncia|queja|reclamacion)\s+(?:por|de)\s+(?:spam|correo\s+no\s+deseado)",
+    r"(?:reporto|reportare|reportaremos|reportado|reportar|denunciare|denunciado|denunciar"
+    r"|marco|marcare|marcado|marcar)\s+(?:\S+\s+){0,3}?como\s+(?:spam|correo\s+no\s+deseado)",
+    # Harassment said as an accusation: not "si esto es acoso" or "no es acoso".
+    r"(?<!si )(?<!no )(?:esto|eso)\s+(?:ya\s+)?es\s+(?:puro\s+|un\s+)?(?:acoso|hostigamiento)",
+    r"(?:dej|par)(?:e|en|a|ad)\s+de\s+(?:acosar|hostigar)(?:me|nos)",
+    r"(?:me|nos)\s+(?:esta|estan|estais)\s+(?:acosando|hostigando)",
+    r"(?:denuncia\w*|demanda\w*)\s+por\s+(?:acoso|hostigamiento)",
+    r"lista\s+negra",
+)
+SPANISH_ESCALATION_RE = re.compile(
+    r"(?<!\w)(?:" + "|".join(SPANISH_ESCALATION_PATTERNS) + r")(?!\w)")
 
 
 def _escalates(flat: str) -> bool:
@@ -570,7 +627,8 @@ def _escalates(flat: str) -> bool:
     # "עורך-דין" and "בית־המשפט" are the same words as with a space.
     spaced = re.sub(r"(?<=[\u05d0-\u05ea])[-\u05be](?=[\u05d0-\u05ea])", " ", flat)
     return (any(p in flat for p in ESCALATION_PATTERNS)
-            or HEBREW_ESCALATION_RE.search(spaced) is not None)
+            or HEBREW_ESCALATION_RE.search(spaced) is not None
+            or SPANISH_ESCALATION_RE.search(_no_accents(flat)) is not None)
 
 
 # The conversation a reply is written from. Cold-email threads are short, so

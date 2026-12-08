@@ -987,7 +987,8 @@ async def test_a_hebrew_legal_threat_after_an_opt_out_goes_to_you(state):
 @pytest.mark.parametrize("body", [
     "Stop emailing me. My attorney will be in touch.",
     "תפסיקו לשלוח לי מיילים. עורכת הדין שלי תהיה בקשר.",
-], ids=["english", "hebrew"])
+    "Dejen de escribirme. Mi abogado se pondrá en contacto con ustedes.",
+], ids=["english", "hebrew", "spanish"])
 async def test_an_opt_out_with_a_legal_threat_is_honoured_and_goes_to_you(state, body):
     from tests.test_outbox_native import _logged
     status, prompts = await _reply(state, body)
@@ -1027,6 +1028,105 @@ def test_more_ways_to_say_a_hebrew_legal_threat(reply):
 def test_hyphens_and_near_words_dont_escalate(reply):
     from sellbird.agents.handler import _escalates, _flat
     assert not _escalates(_flat(reply))
+
+
+# ── Spanish escalation ──
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [
+    "Mi abogado se pondrá en contacto con ustedes.",
+    "Ya lo tiene nuestra asesoría jurídica.",
+    "Tomaré acciones legales si recibo otro correo.",
+    "Nos vemos en los tribunales.",
+    "Os voy a denunciar.",
+    "Pondré una denuncia.",
+    "Presentaré una reclamación ante la AEPD.",
+    "Esto incumple el RGPD.",
+    "Os he marcado como spam.",
+    "Esto es acoso.",
+    "Recibirán un burofax.",
+], ids=["my-lawyer", "legal-counsel", "legal-action", "see-you-in-court", "report-you",
+        "file-a-complaint", "regulator-complaint", "data-law", "marked-as-spam", "harassment",
+        "burofax"])
+async def test_spanish_legal_threats_escalate_without_the_model(state, body):
+    status, prompts = await _reply(state, body)
+    assert status != "opted_out" and prompts == []  # no model call, no auto-reply
+    assert len(await state.get_conversations_by_status("needs_human")) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [
+    "Somos un despacho de abogados, ¿trabajáis con el sector?",
+    "Hay mucha demanda en verano, ¿cuánto cuesta?",
+    "Necesitamos poner una reclamación al seguro, ¿ayudáis con eso?",
+    "Perdón por la molestia, ¿qué precio tiene?",
+    "La clínica está cerca del juzgado, es fácil llegar.",
+    "Vuestro correo me llegó a spam, pero suena interesante.",
+    "Cumplimos con la protección de datos de nuestros pacientes.",
+    "Si esto es acoso laboral, ¿lo cubre vuestro curso?",
+], ids=["law-firm", "market-demand", "insurance-claim", "sorry-to-bother", "near-the-court",
+        "landed-in-spam", "patient-privacy", "if-its-harassment"])
+async def test_ordinary_spanish_does_not_escalate(state, body):
+    status, prompts = await _reply(state, body)
+    assert status != "opted_out" and prompts  # the model read it
+
+
+@pytest.mark.asyncio
+async def test_a_spanish_pitch_mentioning_legal_action_doesnt_escalate_when_quoted(state):
+    sent = "Ayudamos a despachos a preparar acciones legales con menos papeleo. ¿Hablamos?"
+    status, prompts = await _reply_after_sending(
+        state, "Sí, hablemos.\n\nEl martes Sellbird escribió:\n> " + sent, sent_bodies=[sent])
+    assert status != "opted_out" and prompts  # not escalated over our own "acciones legales"
+
+
+@pytest.mark.parametrize("reply", [
+    "Mi abogada ya lo sabe", "Hablaré con mis abogados", "Lo verá nuestro departamento jurídico",
+    "Mi departamento legal ya tiene este correo",
+    "Emprenderemos medidas judiciales", "Por la vía legal, entonces", "Iremos a juicio",
+    "Lo llevaré al juzgado", "Nos veremos en el juzgado",
+    "Les demandaré por esto", "Voy a denunciaros", "Voy a demandarles", "Los voy a denunciar",
+    "Vamos a presentar una denuncia", "Hemos interpuesto una querella", "He puesto una queja formal",
+    "Demanda colectiva en camino", "Denuncia contra su empresa en marcha",
+    "Lo denunciaré ante la Agencia Española de Protección de Datos", "Iré a la policía",
+    "Llamaré a la Guardia Civil", "Vulnera la LSSI", "Incumple la LOPD", "Avisaré a la AEPD",
+    "Va contra la ley de protección de datos",
+    "Voy a reportar este correo como spam", "Queja por spam enviada", "Marcado como correo no deseado",
+    "Esto ya es puro acoso", "ESTO ES ACOSO", "Dejen de acosarme", "Me están acosando con tanto correo",
+    "Esto es hostigamiento", "Están en mi lista negra",
+    # Typed without accents, and wrapped by the mail client.
+    "Tomare acciones legales", "Presentare una reclamacion ante la agencia de proteccion de datos",
+    "Mi  abogado\nse pondrá en contacto",
+])
+def test_more_ways_to_say_a_spanish_legal_threat(reply):
+    from sellbird.agents.handler import _escalates, _flat
+    assert _escalates(_flat(reply))
+
+
+@pytest.mark.parametrize("reply", [
+    "La demanda de nuestros clientes crece cada mes", "Ayudamos a presentar demandas a particulares",
+    "Tramitamos denuncias de seguros todos los días",
+    "Voy a presentar una reclamación al seguro mañana",
+    "He presentado una reclamación a la aseguradora y sigo esperando",
+    "Te voy a demandar más información", "Le demandaremos más información al proveedor",
+    "El abogado del barrio es cliente nuestro", "¿Trabajáis con asesorías jurídicas?",
+    "Nuestro asesor fiscal lo revisará", "Mi socio quiere verlo",
+    "No es acoso, tranquilo, solo estamos ocupados", "Vendemos formación sobre prevención del acoso",
+    "¿Tenéis lista de precios?", "Queremos presentar la propuesta al equipo el lunes",
+    "Iremos a la feria en marzo", "Les voy a contestar la semana que viene",
+    "Marcaré la reunión como confirmada", "Los vamos a visitar el martes",
+])
+def test_ordinary_spanish_words_dont_escalate(reply):
+    from sellbird.agents.handler import _escalates, _flat
+    assert not _escalates(_flat(reply))
+
+
+def test_a_long_spanish_reply_escalation_check_is_quick():
+    import time
+    from sellbird.agents.handler import _escalates, _flat
+    reply = "presentare " + "algo y luego ya veremos que pasa con todo esto " * 4000
+    start = time.perf_counter()
+    assert not _escalates(_flat(reply))
+    assert time.perf_counter() - start < 2
 
 
 def test_an_opt_out_line_has_to_say_the_emails_can_stop():

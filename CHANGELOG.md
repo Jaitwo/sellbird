@@ -16,6 +16,13 @@ minor versions can still change behaviour.
   DataForSEO, Google Maps or OpenStreetMap listed it, empty when none was
   found. A number that starts with "+" is written as text, so a spreadsheet
   doesn't read it as a formula.
+- **Spanish legal threats and complaints go to you without the model.** A
+  reply like "mi abogado se pondrá en contacto", "os voy a denunciar",
+  "presentaré una reclamación ante la AEPD", "esto es acoso" or "os he marcado
+  como spam" now lands on **Needs you** with no draft, as its English and
+  Hebrew equivalents do, typed with or without accents. Words with an ordinary
+  business meaning still go to the model: "hay mucha demanda", "somos un
+  despacho de abogados", "una reclamación al seguro".
 
 ### Fixed
 
