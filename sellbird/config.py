@@ -495,6 +495,8 @@ _SAYS_IT_STOPS_HE_RE = re.compile(
     r"(?:הסר|להסיר|הסירו|הסרה|נסיר|לא,?\s+תודה|להפסיק|אפסיק|תורידו|לא\s+אפנה|לא\s+אכתוב|לא\s+אשלח)")
 _SAYS_IT_STOPS_ES_RE = re.compile(
     r"(?:\bbaja\b|no,?\s+gracias|dejar[ée]?\s+de|dejo\s+de|no\s+(?:le|te|les)\s+(?:escribir|volver|molestar)"
+    # "si prefieres que no te escriba", "para que no le escribamos más"
+    r"|que\s+no\s+(?:le|te|les|os)\s+(?:escrib|contact|molest|env[ií]|llam)\w+"
     r"|no\s+volver[ée]|eliminar|quitar|\bparar\b)",
     re.IGNORECASE)
 _SAYS_IT_STOPS_IT_RE = re.compile(
@@ -544,6 +546,10 @@ class ComplianceConfig(BaseModel):
     # CAN-SPAM requires a postal address you receive mail at (a street
     # address, PO box or virtual mailbox) and a working way to opt out.
     postal_address: str = ""
+    # CAN-SPAM is US law. false = you send from somewhere that doesn't ask
+    # for a postal address in the email, so Sellbird stops warning about a
+    # missing one. An address you do set is still added and still checked.
+    require_postal_address: bool = True
     # Any wording that tells people they can opt out by replying. "" leaves it
     # off (and sellbird warns).
     opt_out_line: str = DEFAULT_OPT_OUT_LINE
@@ -634,13 +640,20 @@ def compliance_notice(config) -> str:
         return ""
     compliance = compliance_of(config)
     missing = []
-    if not compliance.postal_address.strip():
+    needs_address = compliance.require_postal_address
+    if needs_address and not compliance.postal_address.strip():
         missing.append("a postal address (compliance.postal_address: a street "
                        "address, PO box or virtual mailbox)")
     if not compliance.opt_out_line.strip():
         missing.append("a way to opt out (compliance.opt_out_line)")
     if not missing:
         return ""
+    if not needs_address:
+        return (
+            "Cold emails will go out without a way to opt out "
+            "(compliance.opt_out_line). Set one in sellbird.yaml (or "
+            "sellbird.local.yaml if you trained Sellbird)."
+        )
     return (
         "Cold emails will go out without " + " or ".join(missing) + ". US law "
         "(CAN-SPAM) requires both in every cold email. Set them in sellbird.yaml "
@@ -905,7 +918,113 @@ class WebhookConfig(BaseModel):
     events: list[str] = []
 
 
+# The languages Sellbird can be told to write in. English is what the
+# prompts are written in, so it adds nothing to them.
+LANGUAGES = ("en", "es")
+_LANGUAGE_RULES = {
+    "es": (
+        "LANGUAGE: write the subject and the body in Spanish as it is written in "
+        "Spain, to one person, using \"tú\" unless the operator's rules ask for "
+        "\"usted\". Every rule above holds in Spanish too: the same lengths, one "
+        "question (opened with \"¿\"), no exclamation marks (neither \"¡\" nor "
+        "\"!\"), no dash between words, a lowercase subject. Greet with \"Hola "
+        "<first name>,\" or \"Hola,\" for a company inbox. Write it as a "
+        "Spanish tradesperson would type it, never as a translation of the "
+        "English examples. Facts, names and numbers stay exactly as given."
+    ),
+}
+
+
+def language_of(config) -> str:
+    """The language Sellbird writes in: "en" unless the config says otherwise."""
+    found = getattr(config, "language", "en")
+    return found if found in LANGUAGES else "en"
+
+
+def language_rule(config) -> str:
+    """The block a writing prompt ends with for a non-English operator, or ""."""
+    rule = _LANGUAGE_RULES.get(language_of(config), "")
+    return f"\n\n{rule}" if rule else ""
+
+
+# What an OpenStreetMap tag and an ISO 3166-2 code look like. Both are put
+# into an Overpass query, so nothing else is let through.
+_OSM_TAG_RE = re.compile(r"^[a-z][a-z0-9_:]{0,40}=[a-z0-9][a-z0-9_]{0,60}$")
+_AREA_CODE_RE = re.compile(r"^[A-Z]{2}-[A-Z0-9]{1,3}$")
+
+
+class ListsConfig(BaseModel):
+    """List-only mode (`sellbird lists`): a call-and-visit list as a CSV.
+
+    It reads OpenStreetMap and writes one file. No company, person or draft
+    is stored, so nothing it finds can be emailed by a running Sellbird."""
+    # Where to look: your name for the place, and its ISO 3166-2 code as
+    # OpenStreetMap carries it ("Alicante": "ES-A").
+    areas: dict[str, str] = {}
+    # What to look for: your name for the segment, and the OpenStreetMap tags
+    # that carry those businesses ("glaziers": ["craft=glaziery"]). A business
+    # that fits two segments is listed under the first.
+    segments: dict[str, list[str]] = {}
+    # Overpass servers to ask, in order, instead of the built-in public
+    # ones: your own instance, or a public one whose rules you follow.
+    overpass_endpoints: list[str] = []
+
+    @field_validator("overpass_endpoints", mode="before")
+    @classmethod
+    def _valid_endpoints(cls, v):
+        if v is None:
+            return []
+        if isinstance(v, str):
+            v = [v]
+        out = [str(u or "").strip() for u in v]
+        bad = [u for u in out if not re.match(r"^https?://[^\s/]+/\S*$", u)]
+        if bad:
+            raise ValueError(
+                f"lists.overpass_endpoints: {bad[0]!r} is not a web address like "
+                "\"https://overpass.example/api/interpreter\".")
+        return out
+
+    @field_validator("areas", "segments", mode="before")
+    @classmethod
+    def _blank_is_empty(cls, v):
+        if v is None:
+            return {}
+        if isinstance(v, dict):
+            # One tag written without a list is a list of one.
+            return {k: [x] if isinstance(x, str) and "=" in x else x for k, x in v.items()}
+        return v
+
+    @field_validator("areas")
+    @classmethod
+    def _valid_areas(cls, v: dict) -> dict:
+        out = {}
+        for name, code in v.items():
+            code = str(code or "").strip().upper()
+            if not str(name).strip() or not _AREA_CODE_RE.match(code):
+                raise ValueError(
+                    f"lists.areas: {name!r}: {code!r} is not an ISO 3166-2 code "
+                    "like \"ES-A\" or \"US-CO\".")
+            out[str(name).strip()] = code
+        return out
+
+    @field_validator("segments")
+    @classmethod
+    def _valid_segments(cls, v: dict) -> dict:
+        out = {}
+        for name, tags in v.items():
+            tags = [str(t or "").strip().lower() for t in (tags or [])]
+            bad = [t for t in tags if not _OSM_TAG_RE.match(t)]
+            if not str(name).strip() or not tags or bad:
+                raise ValueError(
+                    f"lists.segments: {name!r} needs OpenStreetMap tags written "
+                    f"key=value, like \"craft=glaziery\"" + (f" (got {bad[0]!r})." if bad else "."))
+            out[str(name).strip()] = list(dict.fromkeys(tags))
+        return out
+
+
 class SellbirdConfig(BaseModel):
+    # The language Sellbird writes emails and lists in: "en" or "es".
+    language: str = "en"
     persona: PersonaConfig
     product: ProductConfig
     icp: ICPConfig
@@ -919,6 +1038,21 @@ class SellbirdConfig(BaseModel):
     texting: TextingConfig = TextingConfig()
     inbound: InboundConfig = InboundConfig()
     mentions: MentionsConfig = MentionsConfig()
+    lists: ListsConfig = ListsConfig()
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def _known_language(cls, v):
+        v = str(v or "en").strip().lower()
+        if v not in LANGUAGES:
+            raise ValueError(f"language must be one of {', '.join(LANGUAGES)}")
+        return v
+
+    @field_validator("lists", mode="before")
+    @classmethod
+    def _blank_lists(cls, v):
+        return ListsConfig() if v is None else v
+
     # The file it was loaded from, so a running Sellbird can re-read the
     # sending mode from that same file (refresh_sending_mode).
     _source_path: str | None = PrivateAttr(default=None)

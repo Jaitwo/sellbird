@@ -1,0 +1,96 @@
+# Sellbird en español: configuración de ejemplo.
+#
+# Cópiala como sellbird.local.yaml en la carpeta de Sellbird (ese archivo no se
+# sube a git y es el que manda) y cambia los datos de ejemplo por los tuyos.
+#
+# Tal como está no puede enviar nada: el canal de correo está apagado y, cuando
+# lo enciendas, cada correo espera tu aprobación.
+
+language: "es"                  # correos, respuestas y listas en español
+
+persona:
+  name: "Alex"
+  company: "Tu Empresa"
+  role: "Comercial"
+  email: "alex@tuempresa.example"
+  linkedin: ""
+  tone: "cercano y directo, de tú, sin tecnicismos"
+
+product:
+  name: "Tu producto"
+  description: "Qué vendes y a quién, en una frase"
+  pricing: "Desde X €"
+  key_benefits:
+    - "Ventaja 1"
+    - "Ventaja 2"
+    - "Ventaja 3"
+  objection_responses: {}
+  offer:
+    primary: ""
+    entry: ""                   # lo que ofrece el primer correo, gratis y útil
+    goal: "get_reply"
+    booking_method: "ask_preference"
+
+icp:
+  industries: ["cristalería", "reformas", "interiorismo"]
+  company_size: "1-50 empleados"
+  titles: ["Gerente", "Propietario"]
+  geography: ["Alicante", "Valencia", "Murcia", "Albacete", "Castellón"]
+
+channels:
+  email:
+    enabled: false              # apagado: no envía, no pone correos en cola, no lee respuestas
+    provider: "smtp"
+    require_approval: true      # cada correo espera tu visto bueno; no lo cambies
+    max_daily_sends: 10         # tope diario, contando respuestas
+    send_to_risky: false
+    warmup:
+      start_date: ""            # el día en que empieces a calentar el dominio de envío
+      min_days: 14
+      start_sends: 3
+      daily_increase: 1
+    send_window:
+      start: "09:00"
+      end: "18:00"
+      weekdays_only: true
+      recipient_timezone: false
+  linkedin:
+    enabled: false
+
+usage:
+  max_daily_claude_percent: 50
+  heartbeat_interval_minutes: 15
+  quiet_hours:
+    start: "20:00"
+    end: "08:00"
+    timezone: "Europe/Madrid"
+
+compliance:
+  postal_address: ""
+  require_postal_address: false  # la dirección postal en el pie es una norma de EE. UU.
+  opt_out_line: "Si prefieres que no te escriba, dímelo sin problema."
+  # Nunca se les escribe, ni en frío ni en respuesta: clientes, competidores,
+  # quien haya pedido que no se le contacte. Una dirección o un dominio.
+  # En el modo «solo listas» salen marcados como «No contactar».
+  do_not_contact: []
+  #   - "cliente.example"
+  #   - "maria@otraempresa.example"
+
+# Modo «solo listas»: `sellbird lists` busca estas empresas en OpenStreetMap y
+# escribe data/exports/lists.csv. No guarda nada más y no escribe a nadie.
+lists:
+  areas:                        # tu nombre: código ISO 3166-2 que usa OpenStreetMap
+    Alicante: "ES-A"
+    Valencia: "ES-V"
+    Murcia: "ES-MU"
+    Albacete: "ES-AB"
+    Castellón: "ES-CS"
+  # Servidores de Overpass a los que preguntar, por orden, en vez de los dos
+  # que trae Sellbird: el tuyo propio, o uno público cuyas normas cumplas. Son
+  # servidores de voluntarios: pocas búsquedas, y si uno te veta, no insistas.
+  # overpass_endpoints:
+  #   - "https://overpass.example/api/interpreter"
+  segments:                     # tu nombre: etiquetas de OpenStreetMap
+    cristalería: ["craft=glaziery", "shop=glaziery", "craft=window_construction"]
+    reformista: ["craft=builder", "office=construction_company"]
+    interiorista: ["shop=interior_decoration", "office=interior_design", "craft=interior_decorator"]

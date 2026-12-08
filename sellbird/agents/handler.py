@@ -17,7 +17,8 @@ from datetime import datetime, timezone
 from sellbird.booking import booking_instruction, said_they_booked
 from sellbird.brain import Brain, BrainUnavailable
 from sellbird.config import (
-    DEFAULT_OPT_OUT_LINE, PREVIOUS_DEFAULT_OPT_OUT_LINE, SellbirdConfig, EnvConfig, compliance_of, legacy_sending_held,
+    DEFAULT_OPT_OUT_LINE, PREVIOUS_DEFAULT_OPT_OUT_LINE, SellbirdConfig, EnvConfig, compliance_of, language_rule,
+    legacy_sending_held,
     live_do_not_contact,
 )
 from sellbird.form_mail import is_form_notification
@@ -196,20 +197,22 @@ _ES_SAY_END = (r"(?=[ \t]*(?:[.!;]|$|,(?![ \t]*(?:pero|aunque|salvo|excepto|a[ \
                r"(?!\w))))")
 SPANISH_OPT_OUT_PATTERNS = (
     # Take me off.
-    r"(?:darme|darnos|dame|danos|deme|denos|denme|dennos|me\s+den|me\s+de|nos\s+den)\s+de\s+baja",
+    # "dadme", "borradme", "no me escribáis": the plural "you" Spain uses for a company.
+    r"(?:darme|darnos|dame|danos|deme|denos|denme|dennos|dadme|dadnos|me\s+den|me\s+de|nos\s+den"
+    r"|me\s+deis|nos\s+deis)\s+de\s+baja",
     r"dar\s+de\s+baja\s+(?:mi|nuestro|nuestra|este|esta)\s+(?:correo|mail|email|direccion"
     r"|suscripcion|cuenta)",
     r"(?:saquen|saque|saca|quiten|quite|quita|borren|borre|borra|eliminen|elimine|elimina"
-    r"|retiren|retire|retira)" + _ES_US + r"(?:\s+de\s+" + _ES_LIST + "|" + _ES_SAY_END + ")",
+    r"|retiren|retire|retira|sacad|quitad|borrad|eliminad|retirad)" + _ES_US + r"(?:\s+de\s+" + _ES_LIST + "|" + _ES_SAY_END + ")",
     r"(?:sacar|quitar|borrar|eliminar|retirar)" + _ES_US + r"\s+de\s+" + _ES_LIST,
     r"(?:saquen|quiten|borren|eliminen|retiren|remuevan|eliminar|borrar|retirar|remover|quitar)\s+"
     + _ES_MY_ADDRESS + r"\s+de\s+" + _ES_LIST,
     r"desuscrib\w+|desinscrib\w+|(?:cancelar|anular)\s+(?:mi\s+|la\s+)?suscripcion",
     # Don't write to / contact me. Subjunctive only: "no me escribe" is news.
-    r"no\s+" + _ES_US + r"\s+(?:escrib(?:a|as|an)|contact(?:e|es|en)|molest(?:e|es|en))(?!\w)",
-    r"no\s+" + _ES_US + r"\s+(?:envi(?:e|es|en)|mand(?:e|es|en))(?!\w)(?:\s+" + _ES_MAIL
+    r"no\s+" + _ES_US + r"\s+(?:escrib(?:a|as|an|ais)|contact(?:e|es|en|eis)|molest(?:e|es|en|eis))(?!\w)",
+    r"no\s+" + _ES_US + r"\s+(?:envi(?:e|es|en|eis)|mand(?:e|es|en|eis))(?!\w)(?:\s+" + _ES_MAIL
     + r"(?!\w)|" + _ES_SAY_END + ")",
-    r"no\s+(?:" + _ES_US + r"\s+)?vuelva(?:s|n)?\s+a\s+" + _ES_WRITE,
+    r"no\s+(?:" + _ES_US + r"\s+)?(?:vuelva(?:s|n)?|volvais)\s+a\s+" + _ES_WRITE,
     r"(?:dej|par)(?:e|en|a|ad)\s+de\s+" + _ES_WRITE,
     r"basta\s+de\s+(?:correos|mails|emails|mensajes|publicidad)",
     r"no\s+(?:quiero|queremos|deseo|deseamos)\s+(?:seguir\s+)?recibir\s+"
@@ -1717,6 +1720,7 @@ Write a reply that:"""
 - Makes it easy for them to refer (one-line ask)
 - Under 50 words"""
 
+        prompt += language_rule(self.config)
         prompt += "\n\nWrite ONLY the email body. No subject line, no greeting label, no signature block, no markdown."
 
         response = await self.brain.think(
@@ -1756,7 +1760,7 @@ Write a reply that:"""
 
 Rewrite it so it breaks none of them. Keep what it says and every fact; add
 nothing. Make it shorter, never longer. Plain text, no dash between words (use a
-period or a comma), no exclamation marks.
+period or a comma), no exclamation marks. Keep the language it is written in.
 
 {fence(body, "reply draft")}
 

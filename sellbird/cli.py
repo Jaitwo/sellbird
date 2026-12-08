@@ -449,6 +449,17 @@ def cmd_companies(args):
     print()
 
 
+def cmd_lists(args):
+    """List-only mode: a call-and-visit CSV from OpenStreetMap. Stores nothing, emails nobody."""
+    from sellbird.config import load_config
+    from sellbird.lists import run_command
+    from sellbird.paths import PROJECT_ROOT
+
+    out = Path(args.out) if args.out else PROJECT_ROOT / "data" / "exports" / "lists.csv"
+    split = lambda v: tuple(x.strip() for x in (v or "").split(",") if x.strip())
+    sys.exit(run_command(load_config(), out, split(args.segment), split(args.area)))
+
+
 def cmd_export(args):
     """Export the prospect list as a sequencer-ready CSV."""
     from sellbird.state import StateManager
@@ -1407,6 +1418,17 @@ def main():
     )
     sub.add_argument("--out", default="", help="Output file (default: data/exports/company-register-<date>.csv)")
     sub.set_defaults(func=cmd_companies)
+
+    # List-only mode
+    sub = subparsers.add_parser(
+        "lists",
+        help="List-only mode: businesses by segment and area from OpenStreetMap, "
+             "as a call-and-visit CSV (stores nothing, emails nobody)")
+    sub.add_argument("--out", default="", help="Output file (default: data/exports/lists.csv). "
+                     "Run it again on the same file and your status and notes are kept")
+    sub.add_argument("--segment", default="", help="Only these segments from lists.segments (comma-separated)")
+    sub.add_argument("--area", default="", help="Only these areas from lists.areas (comma-separated)")
+    sub.set_defaults(func=cmd_lists)
 
     # sellbird gmail auth|test
     sub = subparsers.add_parser("gmail", help="Gmail provider setup")

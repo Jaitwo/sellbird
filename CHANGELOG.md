@@ -9,6 +9,34 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **List-only mode: `sellbird lists`.** For an operator who wants to phone and
+  visit, not email. Name segments (as OpenStreetMap tags) and areas (as ISO
+  3166-2 codes) under `lists:` in the config, and it writes one CSV: segment,
+  area, name, address, town, phone, public email, website, contact status,
+  notes and the OpenStreetMap page of each business. Nothing is saved to the
+  database, so a running Sellbird has nothing from the list to write to. The
+  status and notes you type into the file are kept on the next run, and
+  anything on `compliance.do_not_contact` is marked. One request per area,
+  retried when a public server fails. A server that refuses, including one
+  that says so with HTTP 200, is never read as "no businesses here": an area
+  nobody answered for is named as not searched and its old rows are kept.
+  `lists.overpass_endpoints` points it at your own Overpass instance. See
+  `docs/lists.md`.
+- **`language: "es"`: Sellbird writes in Spanish.** The Writer and the Handler
+  are told to write in Spanish as written in Spain, with the same rules as in
+  English, and list-only mode writes its headers and statuses in Spanish.
+  `docs/es/` has a guide and an example config that cannot send as shipped.
+- **A soft Spanish opt-out line is accepted.** `compliance.opt_out_line` now
+  takes wording like "Si prefieres que no te escriba, dímelo sin problema."; a
+  sign-off that offers no way out is still refused.
+- **Spanish opt-outs in the plural "you" are caught by rule.** A reply from
+  Spain addresses a company as "vosotros": "no me escribáis más", "dadme de
+  baja", "borradme de vuestra lista", "no nos mandéis más correos" now opt
+  out without the model, like the "usted" and "tú" forms already did.
+- **`compliance.require_postal_address: false`** for an operator outside the
+  US: Sellbird stops warning that cold email goes out without a postal address
+  (a CAN-SPAM rule). An address you do set is still added and still checked,
+  and a missing opt-out line is still warned about.
 - **The company register gives the phone number.** For a company it couldn't
   email, the register says "Try phone", but the number discovery had found
   wasn't in it. `sellbird companies` and the dashboard's register download now

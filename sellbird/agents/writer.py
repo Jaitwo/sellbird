@@ -15,7 +15,9 @@ import re
 from datetime import datetime, timezone
 
 from sellbird.brain import Brain
-from sellbird.config import EmailRulesError, SellbirdConfig, compliance_of, load_email_rules
+from sellbird.config import (
+    EmailRulesError, SellbirdConfig, compliance_of, language_rule, load_email_rules,
+)
 from sellbird.email_style import (
     BREAKUP_MAX_WORDS, FIRST_EMAIL_MAX_WORDS, FOLLOW_UP_MAX_WORDS,
     style_problems, tidy, with_sign_off,
@@ -638,7 +640,7 @@ funding rounds, mutual contacts, metrics, or anything else:
 Requirements:
 {shape}
 {footer_rule(self.config, rules)}
-{strict}{inbox_rule}
+{strict}{inbox_rule}{language_rule(self.config)}
 
 Return ONLY JSON: {{"subject": "...", "body": "..."}}"""
 
@@ -750,7 +752,7 @@ Requirements:
 {shape}
 {merge_rule}{style}
 {footer_rule(self.config, rules)}
-{strict}
+{strict}{language_rule(self.config)}
 
 Return ONLY a JSON array of {length} item{"" if length == 1 else "s"} (no markdown fences, no commentary):
 [
@@ -840,7 +842,7 @@ Rewrite it so it breaks none of them. Keep its facts, its one question and every
 merge variable such as {{{{first_name}}}} exactly as written; add no fact, name or claim.
 Make it shorter, never longer: cut words instead of adding them. Plain text, no
 dash between words (use a period or a comma), no exclamation marks, no sign-off
-and no name at the end.
+and no name at the end. Keep the language it is written in.
 
 Draft:
 {fence(json.dumps(payload, ensure_ascii=False, indent=2), "draft")}
