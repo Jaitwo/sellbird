@@ -94,3 +94,31 @@ lists:
     cristalería: ["craft=glaziery", "shop=glaziery", "craft=window_construction"]
     reformista: ["craft=builder", "office=construction_company"]
     interiorista: ["shop=interior_decoration", "office=interior_design", "craft=interior_decorator"]
+  # Fuente de pago (`sellbird lists --source dataforseo`): fichas de Google
+  # Business, que traen el teléfono que a OpenStreetMap le falta. No se llama a
+  # nada sin las dos claves DATAFORSEO_ en .env, y cada pasada tiene tope de gasto.
+  dataforseo:
+    max_per_search: 300         # empresas como mucho por búsqueda (segmento y zona)
+    areas:                      # círculo "latitud,longitud,radio en km" que cubre la
+      Alicante:                 # provincia, y el prefijo de sus códigos postales
+        circle: "38.48,-0.57,80"
+        postcodes: ["03"]
+      Valencia:
+        circle: "39.35,-0.80,95"
+        postcodes: ["46"]
+      Murcia:
+        circle: "38.00,-1.50,90"
+        postcodes: ["30"]
+      Albacete:
+        circle: "38.85,-1.90,95"
+        postcodes: ["02"]
+      Castellón:
+        circle: "40.25,-0.15,75"
+        postcodes: ["12"]
+    # Categorías de Google Business, en inglés. Estas son una propuesta sin
+    # comprobar: la pasada las valida gratis contra la lista de DataForSEO antes
+    # de gastar, y `sellbird lists --categories glass` enseña las que existen.
+    segments:
+      cristalería: ["glass_shop", "glazier", "glass_repair_service", "glass_merchant", "window_installation_service"]
+      reformista: ["remodeler", "general_contractor", "kitchen_remodeler", "bathroom_remodeler"]
+      interiorista: ["interior_designer"]

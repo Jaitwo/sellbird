@@ -60,6 +60,48 @@ Columnas: `segmento`, `provincia`, `nombre`, `direccion`, `localidad`,
   comando reintenta, y si una provincia se queda sin buscar lo dice al final;
   vuelve a lanzarlo con `--area Murcia` (la que falte) y el resto se conserva.
 
+### Con teléfonos: la fuente de pago
+
+OpenStreetMap es gratis y flojo: la mayoría de las filas son un nombre y un
+punto en el mapa, sin teléfono. DataForSEO vende las fichas de Google Business
+como base de datos, con teléfono en casi todas, a unos 0,37 $ por cada mil
+empresas. Con `--source dataforseo` sale el mismo archivo a partir de ellas.
+
+La configuración de ejemplo ya trae `lists.dataforseo` con las cinco
+provincias. Como busca en un círculo y no en un límite, cada zona es un círculo
+que la cubre y el prefijo de sus códigos postales: lo que cae en el círculo
+pero tiene otro código postal se queda fuera.
+
+La cuenta la creas tú, y las dos claves las escribes tú en el archivo `.env`,
+nunca en un chat. `DATAFORSEO_LOGIN` es el correo de la cuenta y
+`DATAFORSEO_PASSWORD` es la contraseña de API que enseña su panel en API
+Access, no la contraseña con la que entras.
+
+```powershell
+.venv\Scripts\python.exe -m sellbird lists --categories glass
+.venv\Scripts\python.exe -m sellbird lists --source dataforseo --estimate
+.venv\Scripts\python.exe -m sellbird lists --source dataforseo --segment cristalería --max-spend 0.60
+```
+
+- El primero enseña las categorías que existen (gratis). Las del ejemplo son
+  una propuesta: si alguna no existe, la pasada se para antes de gastar y dice
+  cuáles se le parecen.
+- El segundo dice lo máximo que puede costar, sin claves y sin llamar a nada.
+  Se paga por las empresas que existen, no por el máximo.
+- El tercero busca y se para en el tope. Si no llega a todo, escribe lo que
+  tiene y dice qué búsquedas no hizo; lo que el archivo ya tenía de esas se
+  conserva.
+
+Las dos fuentes caben en el mismo archivo. Cada una retira solo sus propias
+filas, y una empresa que ya tenías por la otra fuente no sale dos veces: tu
+fila conserva su sitio, su estado y sus notas, y recibe lo que le faltaba,
+normalmente el teléfono. Dos filas son la misma empresa si comparten teléfono,
+o web en la misma provincia, o nombre en la misma localidad. El nombre solo no
+basta, así que un negocio escrito distinto en cada fuente puede salir dos veces.
+
+Son datos de Google tal como DataForSEO los leyó la última vez, no una
+comprobación en vivo: un teléfono puede estar anticuado.
+
 ## Lo que la configuración en español deja puesto
 
 | Ajuste | Valor | Qué hace |

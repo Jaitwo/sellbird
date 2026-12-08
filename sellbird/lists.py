@@ -23,6 +23,7 @@ import csv
 import io
 import logging
 import re
+import unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -59,6 +60,19 @@ _EMAIL_RE = re.compile(r"^[^@\s;,]+@[^@\s;,]+\.[^@\s;,]+$")
 ROUNDS = 3
 
 _PLAIN_PHONE_RE = re.compile(r"^\+?[\d\s()./-]+(?: / \+?[\d\s()./-]+)*$")
+
+
+# Where a row came from is read off its source link: each source searches,
+# and may retire, only its own rows.
+OSM_SOURCE = "https://www.openstreetmap.org/"
+# Cells a later run fills when it knows more, and never empties.
+_FILLABLE = ("address", "town", "phone", "email", "website")
+# Hosts many unrelated businesses share: the same one proves nothing.
+_SHARED_HOSTS = frozenset((
+    "facebook.com", "instagram.com", "linktr.ee", "wa.me", "google.com",
+    "business.site", "wixsite.com", "blogspot.com", "linkedin.com", "x.com",
+    "twitter.com", "tiktok.com", "youtube.com", "habitissimo.es"))
+_LEGAL_FORM_RE = re.compile(r"\b(s l u|s l|s a|s c|c b|slu|sl|ltd|llc|inc|gmbh)$")
 
 
 class ListsError(ConfigError):
@@ -239,6 +253,10 @@ def apply_status(rows: list[dict], previous: dict[str, dict], dnc,
     for row in rows:
         old = previous.get(row["source"], {})
         row = {**row, "status": old.get("status") or fresh, "notes": old.get("notes") or ""}
+        # A cell the source leaves empty keeps what the file had: a number
+        # the operator typed in, or one another source filled.
+        for field in _FILLABLE:
+            row[field] = row.get(field) or old.get(field) or ""
         found.add(row["source"])
         out.append(row)
     untouched = {v.lower() for v in NOT_CONTACTED.values()} | {""}
@@ -255,6 +273,69 @@ def apply_status(rows: list[dict], previous: dict[str, dict], dnc,
             # Taken off the do-not-contact list since the last run.
             row["status"] = fresh
     return out
+
+
+def _plain(text: str) -> str:
+    text = unicodedata.normalize("NFD", str(text or "").lower())
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9]+", " ", text).strip()
+
+
+def _name_key(name: str) -> str:
+    return _LEGAL_FORM_RE.sub("", _plain(name)).strip()
+
+
+def _towns(town: str) -> set[str]:
+    """A town under each of its names: "Elche/Elx" is both."""
+    return {t for t in (_plain(part) for part in re.split(r"[/|]", str(town or ""))) if t}
+
+
+def _numbers(phone: str) -> set[str]:
+    """The last nine digits of every number in the cell."""
+    out = set()
+    for part in re.split(r" / |[;,]", str(phone or "")):
+        digits = re.sub(r"\D", "", part)
+        if len(digits) >= 9:
+            out.add(digits[-9:])
+    return out
+
+
+def _same_business(a: dict, b: dict) -> bool:
+    """Two rows from different sources that are one business: a shared phone
+    number, unless they are in two different towns (a chain answers every
+    branch on one number); or the same website in the same area; or the same
+    name in the same town. A name alone is not enough, and neither is a
+    shared host."""
+    here, there = _towns(a.get("town")), _towns(b.get("town"))
+    if _numbers(a.get("phone")) & _numbers(b.get("phone")):
+        return not (here and there) or bool(here & there)
+    site = normalize_domain(a.get("website") or "")
+    if (site and site not in _SHARED_HOSTS and a.get("area") == b.get("area")
+            and site == normalize_domain(b.get("website") or "")):
+        return True
+    name = _name_key(a.get("name"))
+    return bool(name and name == _name_key(b.get("name")) and here & there)
+
+
+def fold_duplicates(rows: list[dict], previous: dict[str, dict], is_mine) -> tuple[list[dict], int]:
+    """(rows, folded): a business this run found for the first time that the
+    file already has from another source is not listed twice. The row the
+    operator already has keeps its place, status and notes, and takes what
+    it lacked (a phone number, most often) from the new one. One row takes
+    in one twin at most: a second match is somebody else and stays listed."""
+    theirs = [r for r in rows if not is_mine(r)]
+    out, taken = [], set()
+    for row in rows:
+        new = is_mine(row) and row["source"] not in previous
+        twin = next((t for t in theirs if t["source"] not in taken
+                     and _same_business(row, t)), None) if new else None
+        if twin is None:
+            out.append(row)
+            continue
+        for field in _FILLABLE:
+            twin[field] = twin.get(field) or row.get(field) or ""
+        taken.add(twin["source"])
+    return out, len(taken)
 
 
 def _cell(value) -> str:
@@ -366,9 +447,12 @@ async def build_list(config, *, only_segments=(), only_areas=(), previous=None,
 
     if failed and len(failed) == len(areas):
         raise ListsError(next(iter(failed.values())))
+    mine = lambda r: str(r.get("source") or "").startswith(OSM_SOURCE)
     rows = apply_status(rows, previous or {}, dnc, language,
-                        searched=lambda r: (r.get("segment") in segments and r.get("area") in areas
+                        searched=lambda r: (mine(r) and r.get("segment") in segments
+                                            and r.get("area") in areas
                                             and r.get("area") not in failed))
+    rows, folded = fold_duplicates(rows, previous or {}, mine)
     order = {name: n for n, name in enumerate(dict(getattr(lists, "segments", None) or {}))}
     rows.sort(key=lambda r: (order.get(r["segment"], 99), r["area"], r["town"].lower(),
                              r["name"].lower()))
@@ -384,6 +468,7 @@ async def build_list(config, *, only_segments=(), only_areas=(), previous=None,
         # lag months behind OpenStreetMap, and the list is only that fresh.
         "map_date": min(dated) if dated else "",
         "failed": failed,
+        "folded": folded,
         "language": language,
     }
     return rows, summary

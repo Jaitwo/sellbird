@@ -457,6 +457,15 @@ def cmd_lists(args):
 
     out = Path(args.out) if args.out else PROJECT_ROOT / "data" / "exports" / "lists.csv"
     split = lambda v: tuple(x.strip() for x in (v or "").split(",") if x.strip())
+    if args.source == "dataforseo" or args.categories:
+        # The paid source: Google Business data, with the phone numbers.
+        from sellbird.lists_dataforseo import run_command as run_paid
+        sys.exit(run_paid(load_config(), out, split(args.segment), split(args.area),
+                          estimate=args.estimate, max_spend=args.max_spend,
+                          categories=args.categories))
+    if args.estimate:
+        print("  The OpenStreetMap source is free: there is nothing to estimate.")
+        sys.exit(0)
     sys.exit(run_command(load_config(), out, split(args.segment), split(args.area)))
 
 
@@ -1428,6 +1437,15 @@ def main():
                      "Run it again on the same file and your status and notes are kept")
     sub.add_argument("--segment", default="", help="Only these segments from lists.segments (comma-separated)")
     sub.add_argument("--area", default="", help="Only these areas from lists.areas (comma-separated)")
+    sub.add_argument("--source", default="openstreetmap", choices=["openstreetmap", "dataforseo"],
+                     help="openstreetmap (free, default) or dataforseo (paid: Google Business "
+                          "data with phone numbers; needs lists.dataforseo and the DATAFORSEO_ keys)")
+    sub.add_argument("--estimate", action="store_true",
+                     help="With --source dataforseo: print the most the run can cost and call nothing")
+    sub.add_argument("--max-spend", type=float, default=1.0, dest="max_spend",
+                     help="With --source dataforseo: stop at this many dollars (default 1.00)")
+    sub.add_argument("--categories", default="", metavar="WORD",
+                     help="List the DataForSEO categories whose name contains WORD (a free call)")
     sub.set_defaults(func=cmd_lists)
 
     # sellbird gmail auth|test

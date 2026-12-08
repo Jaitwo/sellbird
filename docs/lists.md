@@ -98,3 +98,65 @@ lists:
   overpass_endpoints:
     - "https://overpass.example/api/interpreter"
 ```
+
+## The paid source: DataForSEO
+
+OpenStreetMap is free and thin: most of its rows carry a name and a point on
+the map, and no phone number. DataForSEO sells Google Business data as a
+database, with the phone number on nearly every row, for about $0.37 per
+thousand businesses. `--source dataforseo` writes the same file from it.
+
+Set it up under `lists.dataforseo`. It searches a circle, not a boundary, so
+each area is a circle that covers it and the postcode prefixes that belong to
+it; a business in the circle whose postcode starts with none of them is left
+out. Segments are Google Business category names, ten at most each:
+
+```yaml
+lists:
+  dataforseo:
+    max_per_search: 300        # the most businesses one search may return
+    areas:
+      Northshire:
+        circle: "10.5,20.5,40"   # latitude,longitude,radius in km
+        postcodes: ["10"]
+    segments:
+      glaziers: ["glass_shop", "glazier"]
+```
+
+Create the account yourself and type its two keys into `.env` yourself, never
+into a chat: `DATAFORSEO_LOGIN` is the account's email and
+`DATAFORSEO_PASSWORD` is the API password its dashboard shows under API
+Access, not the password you sign in with.
+
+```
+sellbird lists --categories glass                    # the category names it has (free)
+sellbird lists --source dataforseo --estimate        # the most a run can cost; calls nothing
+sellbird lists --source dataforseo --max-spend 0.60  # run it, and stop at 60 cents
+```
+
+What keeps the bill small and known:
+
+- `--estimate` needs no keys and calls nothing. It prints the worst case:
+  every search full. You pay for the businesses that exist.
+- Before any paid search, the category names are checked against DataForSEO's
+  own list, which is free. A name it doesn't have stops the run with the
+  nearest ones it does have, and nothing is charged.
+- Each search is sized to what is left under `--max-spend` (one dollar unless
+  you set it), and the bill is read back from every answer. At the cap the run
+  stops, writes what it has, and names the searches it did not make. The rows
+  the file already had for those are kept.
+- With `DATAFORSEO_SANDBOX` set, the answers are invented sample businesses,
+  free of charge. They go to `lists.sandbox.csv`, never into your real list.
+
+Both sources can share one file. Each retires only its own rows, so a paid run
+leaves the OpenStreetMap rows where they are. A business the file already has
+from the other source is not listed twice: the row you already have keeps its
+place, status and notes, and takes what it lacked, usually the phone number.
+Two rows count as one business when they share a phone number, or a website in
+the same area, or the same name in the same town. A name alone is not enough,
+so a business that is written differently in each source can still appear
+twice.
+
+It is Google Business data as DataForSEO last read it, not a live check: a
+number can be out of date, and a business that has closed for good is left
+out only once Google says so.

@@ -59,6 +59,7 @@ sellbird social [on|off PLAYBOOK|approve|skip ID]  # social playbooks and post d
 sellbird precleared-key        # free key for the cold-email check, saved to .env
 sellbird companies             # company register → CSV: every company, fit, phone, and why it wasn't contacted
 sellbird lists                 # list-only mode: a call-and-visit CSV from OpenStreetMap; stores nothing, emails nobody (docs/lists.md)
+sellbird lists --source dataforseo   # the same list from Google Business data, with phone numbers; paid, capped by --max-spend
 sellbird sending pause|resume  # kill switch
 sellbird suppressions [add|remove <value>]  # addresses and domains never emailed
 sellbird inboxes list|connect|test|pause|resume|cap|name|remove|use  # several sending inboxes

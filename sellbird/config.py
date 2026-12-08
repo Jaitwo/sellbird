@@ -953,6 +953,89 @@ _OSM_TAG_RE = re.compile(r"^[a-z][a-z0-9_:]{0,40}=[a-z0-9][a-z0-9_]{0,60}$")
 _AREA_CODE_RE = re.compile(r"^[A-Z]{2}-[A-Z0-9]{1,3}$")
 
 
+# A DataForSEO (Google Business) category name, and a search circle written
+# "latitude,longitude,radius in km".
+_PAID_CATEGORY_RE = re.compile(r"^[a-z0-9][a-z0-9_]{1,80}$")
+_CIRCLE_RE = re.compile(
+    r"^-?\d{1,2}(?:\.\d{1,7})?,-?\d{1,3}(?:\.\d{1,7})?,\d{1,4}$")
+
+
+class ListsPaidArea(BaseModel):
+    """Where one area is, for a source that searches a circle, not a boundary."""
+    # "latitude,longitude,radius_km": a circle that covers the whole area.
+    circle: str = ""
+    # Postcode prefixes that belong to the area ("03" is the province of
+    # Alicante). A circle spills into its neighbours; a business whose
+    # postcode starts with none of these is left out. Empty keeps them all.
+    postcodes: list[str] = []
+
+    @field_validator("circle", mode="before")
+    @classmethod
+    def _valid_circle(cls, v):
+        v = "".join(str(v or "").split())
+        if not _CIRCLE_RE.match(v):
+            raise ValueError(
+                f"{v!r} is not a circle written \"latitude,longitude,radius in km\", "
+                "like \"38.48,-0.57,95\".")
+        return v
+
+    @field_validator("postcodes", mode="before")
+    @classmethod
+    def _postcode_list(cls, v):
+        if v is None:
+            return []
+        if isinstance(v, (str, int)):
+            v = [v]
+        return [str(x).strip() for x in v if str(x).strip()]
+
+
+class ListsDataForSEOConfig(BaseModel):
+    """List-only mode from DataForSEO Business Listings (`--source dataforseo`).
+
+    A paid source: it reads Google Business data, which has the phone numbers
+    OpenStreetMap lacks. Nothing is called without the two DATAFORSEO_ keys in
+    .env, and every run stops at its spend cap."""
+    areas: dict[str, ListsPaidArea] = {}
+    # Your name for the segment, and the Google Business categories that
+    # carry it ("glaziers": ["glass_shop", "glazier"]). Ten at most each.
+    segments: dict[str, list[str]] = {}
+    # The most businesses one search (one segment in one area) may return.
+    # Each one is paid for, so this is also the most a search can cost.
+    max_per_search: int = 300
+
+    @field_validator("areas", "segments", mode="before")
+    @classmethod
+    def _blank_is_empty(cls, v):
+        if v is None:
+            return {}
+        if isinstance(v, dict):
+            # One category written without a list is a list of one.
+            return {k: [x] if isinstance(x, str) else x for k, x in v.items()}
+        return v
+
+    @field_validator("segments")
+    @classmethod
+    def _valid_segments(cls, v: dict) -> dict:
+        out = {}
+        for name, cats in v.items():
+            cats = list(dict.fromkeys(str(c or "").strip().lower() for c in (cats or [])))
+            bad = [c for c in cats if not _PAID_CATEGORY_RE.match(c)]
+            if not str(name).strip() or not cats or bad or len(cats) > 10:
+                raise ValueError(
+                    f"lists.dataforseo.segments: {name!r} needs one to ten category "
+                    "names like \"glass_shop\" (`sellbird lists --categories glass` "
+                    "lists them)" + (f"; got {bad[0]!r}." if bad else "."))
+            out[str(name).strip()] = cats
+        return out
+
+    @field_validator("max_per_search")
+    @classmethod
+    def _valid_max(cls, v: int) -> int:
+        if not 1 <= v <= 1000:
+            raise ValueError("lists.dataforseo.max_per_search must be between 1 and 1000.")
+        return v
+
+
 class ListsConfig(BaseModel):
     """List-only mode (`sellbird lists`): a call-and-visit list as a CSV.
 
@@ -968,6 +1051,8 @@ class ListsConfig(BaseModel):
     # Overpass servers to ask, in order, instead of the built-in public
     # ones: your own instance, or a public one whose rules you follow.
     overpass_endpoints: list[str] = []
+    # The paid source, for `sellbird lists --source dataforseo`.
+    dataforseo: ListsDataForSEOConfig = ListsDataForSEOConfig()
 
     @field_validator("overpass_endpoints", mode="before")
     @classmethod

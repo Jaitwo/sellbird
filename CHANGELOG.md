@@ -9,6 +9,20 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **List-only mode has a paid source: `sellbird lists --source dataforseo`.**
+  OpenStreetMap rarely carries a phone number; DataForSEO Business Listings
+  (Google Business data) nearly always does. Areas are a circle and postcode
+  prefixes, segments are category names, under `lists.dataforseo`.
+  `--estimate` prints the most a run can cost and calls nothing; the category
+  names are checked against DataForSEO's free list before any paid search;
+  every search is sized to what is left under `--max-spend` and the run stops
+  at the cap, naming what it did not search. The sandbox writes to a file of
+  its own. `--categories WORD` lists the category names.
+- **One list file can hold both sources.** Each source retires only its own
+  rows; a business the file already has from the other source is filled in
+  (the phone number, usually) instead of listed twice; and a cell a source
+  leaves empty keeps what the file had, so a number typed in by hand survives
+  the next run.
 - **List-only mode: `sellbird lists`.** For an operator who wants to phone and
   visit, not email. Name segments (as OpenStreetMap tags) and areas (as ISO
   3166-2 codes) under `lists:` in the config, and it writes one CSV: segment,

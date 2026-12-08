@@ -404,6 +404,7 @@ sellbird mentions [watch TERM|check]  # Brand mentions: what was found; watch a 
 sellbird social [on|off PLAYBOOK|approve|skip ID]  # Social playbooks and post drafts; posts nothing itself
 sellbird companies             # Company register CSV: every company, its fit score, and why it wasn't contacted
 sellbird lists                 # List-only mode: a call-and-visit CSV from OpenStreetMap (lists: in the config); stores nothing, emails nobody
+sellbird lists --source dataforseo [--estimate] [--max-spend 1.00]  # ...the same list from Google Business data, with phone numbers (paid; docs/lists.md)
 sellbird gmail auth            # One-time Gmail OAuth (when provider: gmail)
 sellbird gmail test            # Verify the Gmail connection
 sellbird outbox                # Review queued emails; --approve <id> / --approve-all / --reject <id>
