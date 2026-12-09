@@ -115,10 +115,11 @@ lists:
       Castellón:
         circle: "40.25,-0.15,75"
         postcodes: ["12"]
-    # Categorías de Google Business, en inglés. Estas son una propuesta sin
-    # comprobar: la pasada las valida gratis contra la lista de DataForSEO antes
-    # de gastar, y `sellbird lists --categories glass` enseña las que existen.
+    # Categorías de Google Business, en inglés. Estos nombres existen en la lista
+    # de DataForSEO (comprobado en diciembre de 2026); la pasada los valida gratis
+    # antes de gastar, y `sellbird lists --categories glass` enseña los que hay.
+    # Las de cristalería traen también talleres de lunas de coche: repásalos.
     segments:
-      cristalería: ["glass_shop", "glazier", "glass_repair_service", "glass_merchant", "window_installation_service"]
+      cristalería: ["glass_and_mirror_shop", "glass_shop", "glazier", "glass_repair_service", "glass_merchant", "glass_cutting_service"]
       reformista: ["remodeler", "general_contractor", "kitchen_remodeler", "bathroom_remodeler"]
       interiorista: ["interior_designer"]
